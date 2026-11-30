@@ -17,23 +17,32 @@
         <button id="start-stop-btn" onclick="GPS.toggleActive();">開始</button>
         <button id="once-btn" onclick="GPS.once();">取得</button>
     </div>
-    <p>
-        <span id="latlon" style="white-space: pre-line;">上のボタンを押してください</span><br>
-        <b>速度:</b> <span id="speed"></span><br>
-        <span id="alt1"></span> <span id="alt2"></span><br>
-        <span id="address" style="line-height: 2;" hidden></span>
-    </p>
-    <p>
-        <input type="checkbox" id="highacc-cb"><label for="highacc-cb">高精度</label><br>
-        単位: <select id="speed-sel" onchange="GPS.updateDisplay();"></select>
-        <select id="length-sel" onchange="GPS.updateDisplay();"></select><br>
-        <input type="checkbox" id="ref-cb" onchange="GPS.updateDisplay();"><label for="ref-cb">楕円体高を標高に補正</label><br>
-        <input type="checkbox" id="address-cb" onchange="GPS.updateDisplay();"><label for="address-cb">住所を表示</label><br>
+    <div id="latlon" style="white-space: pre-line;">上のボタンを押してください</div>
+    <div id="speed">speed</div>
+    <div id="alt">alt</div>
+    <div id="dem" hidden>dem</div>
+    <div id="address" style="line-height: 2;" hidden>address</div>
+    <div id="debug" hidden>デバッグ情報</div>
+    <p onchange="DispManager.update()">
+        <input type="checkbox" id="highacc-cb" checked><label for="highacc-cb">高精度</label><br>
+        緯度経度: <select id="latlon-sel">
+            <option value="decimal">0.00000</option>
+            <option value="degree">0.00000°N</option>
+            <option value="minute">0°00.000'N</option>
+            <option value="second" selected>0°00'00.0"N</option>
+        </select><br>
+        単位: <select id="speed-sel"></select>
+        <select id="length-sel"></select><br>
+        <input type="checkbox" id="ref-cb"><label for="ref-cb">楕円体高を標高に補正</label><br>
+        <input type="checkbox" id="dem-cb"><label for="dem-cb">地表標高・地上高度を表示</label><br>
+        <input type="checkbox" id="address-cb" checked><label for="address-cb">住所を表示</label><br>
+        <input type="checkbox" id="debug-cb"><label for="debug-cb">デバッグ情報を表示</label><br>
         <button onclick="toggleBackground();">背景色切り替え</button>
     </p>
     <p>
         ジオイドモデル: <a href="https://earth-info.nga.mil/">EGM2008</a>を<a href="https://github.com/OtterSou/tile">XYZタイルに加工</a><br>
-        住所データ: <a href="https://maps.gsi.go.jp/">地理院地図</a> 住所タイル<br>
+        標高データ: <a href="https://maps.gsi.go.jp/">地理院地図</a> 標高タイル<br>
+        住所データ: 地理院地図 住所タイル<br>
         住所は正確な所属を示すとは限りません。
     </p>
     <script src="./js/geolocation-ja.js"></script>

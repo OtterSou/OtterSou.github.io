@@ -1,43 +1,109 @@
-'use strict';
+"use strict";
 
 // DOM
-const startStopBtn = document.getElementById('start-stop-btn');
-const onceBtn = document.getElementById('once-btn');
-const spanLatLon = document.getElementById('latlon');
-const spanSpeed = document.getElementById('speed');
-const spanAlt1 = document.getElementById('alt1');
-const spanAlt2 = document.getElementById('alt2');
-const spanAddress = document.getElementById('address');
-const cbHighAcc = document.getElementById('highacc-cb');
-const selSpeed = document.getElementById('speed-sel');
-const selLength = document.getElementById('length-sel');
-const cbRef = document.getElementById('ref-cb');
-const cbAddress = document.getElementById('address-cb');
+const startStopBtn = document.getElementById("start-stop-btn");
+const onceBtn = document.getElementById("once-btn");
+const divLatLon = document.getElementById("latlon");
+const divSpeed = document.getElementById("speed");
+const divAlt = document.getElementById("alt");
+const divDem = document.getElementById("dem");
+const divAddress = document.getElementById("address");
+const divDebug = document.getElementById("debug");
+const cbHighAcc = document.getElementById("highacc-cb");
+const selLatLon = document.getElementById("latlon-sel");
+const selSpeed = document.getElementById("speed-sel");
+const selLength = document.getElementById("length-sel");
+const cbRef = document.getElementById("ref-cb");
+const cbDem = document.getElementById("dem-cb");
+const cbAddress = document.getElementById("address-cb");
+const cbDebug = document.getElementById("debug-cb");
 
 const UNITS = {
     speed: {
-        mps: { label: 'm/s', scale: 1.0 },
-        kph: { label: 'km/h', scale: 1 / 3.6 },
-        mph: { label: 'mph', scale: 1.609344 / 3.6 },
-        kn: { label: 'knot', scale: 1.852 / 3.6 },
+        mps: { label: "m/s", scale: 1.0 },
+        kph: { label: "km/h", scale: 1 / 3.6 },
+        mph: { label: "mph", scale: 1.609344 / 3.6 },
+        kn: { label: "knot", scale: 1.852 / 3.6 },
     },
     alt: {
-        m: { label: 'm', scale: 1.0 },
-        ft: { label: 'ft', scale: 0.3048 },
+        m: { label: "m", scale: 1.0 },
+        ft: { label: "ft", scale: 0.3048 },
     },
 };
 const COMPASS = [
-    '北', '北北東', '北東', '東北東', '東', '東南東', '南東', '南南東',
-    '南', '南南西', '南西', '西南西', '西', '西北西', '北西', '北北西', '北',
+    "北",
+    "北北東",
+    "北東",
+    "東北東",
+    "東",
+    "東南東",
+    "南東",
+    "南南東",
+    "南",
+    "南南西",
+    "南西",
+    "西南西",
+    "西",
+    "西北西",
+    "北西",
+    "北北西",
+    "北",
 ];
-const FIELDS = [
-    'timestamp', 'timestampMs', 'latitude', 'longitude', 'altitude',
-    'accuracy', 'altitudeAccuracy', 'speed', 'heading'
-];
-const FIELD_TRANSFORM = {
-    timestamp: (c) => new Date(c.timestamp).toISOString(),
-    timestampMs: (c) => c.timestamp,
+const PROVIDERS = {
+    address: {
+        base: "https://cyberjapandata.gsi.go.jp/xyz/lv01_plg",
+        zoom: 14,
+        suffix: "geojson",
+    },
+    egm2008: {
+        base: "https://ottersou.github.io/tile/egm2008",
+        zoom: 5,
+        suffix: "png",
+    },
+    dem1a: {
+        base: "https://cyberjapandata.gsi.go.jp/xyz/dem1a_png",
+        zoom: 17,
+        suffix: "png",
+    },
+    dem5a: {
+        base: "https://cyberjapandata.gsi.go.jp/xyz/dem5a_png",
+        zoom: 15,
+        suffix: "png",
+    },
+    dem5b: {
+        base: "https://cyberjapandata.gsi.go.jp/xyz/dem5b_png",
+        zoom: 15,
+        suffix: "png",
+    },
+    dem5c: {
+        base: "https://cyberjapandata.gsi.go.jp/xyz/dem5c_png",
+        zoom: 15,
+        suffix: "png",
+    },
+    dem10b: {
+        base: "https://cyberjapandata.gsi.go.jp/xyz/dem_png",
+        zoom: 14,
+        suffix: "png",
+    },
+    demgm: {
+        base: "https://cyberjapandata.gsi.go.jp/xyz/demgm_png",
+        zoom: 8,
+        suffix: "png",
+    },
 };
+const DEM_SOURCES = ["dem1a", "dem5a", "dem5b", "dem5c", "dem10b", "demgm"];
+
+function deg2d(deg) {
+    return deg.toFixed(5) + "°";
+}
+
+function deg2dm(deg) {
+    let x = Math.round(Math.abs(deg) * 60000);
+    let dmin = x % 60000;
+    deg = (x - dmin) / 60000;
+    const parts = [deg, "°", dmin < 10000 ? "0" : "", (dmin / 1000).toFixed(3), "'"];
+    return parts.join("");
+}
 
 function deg2dms(deg) {
     let x = Math.round(Math.abs(deg) * 36000);
@@ -45,27 +111,29 @@ function deg2dms(deg) {
     x = (x - dsec) / 600;
     let min = x % 60;
     deg = (x - min) / 60;
-    const parts = [
-        deg, '°', min < 10 ? '0' : '', min, '\'',
-        dsec < 100 ? '0' : '', (dsec / 10).toFixed(1), '"'
-    ];
-    return parts.join('');
+    const parts = [deg, "°", min < 10 ? "0" : "", min, "'", dsec < 100 ? "0" : "", (dsec / 10).toFixed(1), '"'];
+    return parts.join("");
+}
+
+const deg2x = {
+    degree: deg2d,
+    minute: deg2dm,
+    second: deg2dms,
 };
 
 function distance(param1, param2) {
     const R = 6371009; // mean radius
-    let dlat = (param2.latitude - param1.latitude) * Math.PI / 180;
-    let mlat = (param1.latitude + param2.latitude) * Math.PI / 180;
-    let dlon = (param2.longitude - param1.longitude) * Math.PI / 180 * Math.cos(mlat);
+    let dlat = ((param2.latitude - param1.latitude) * Math.PI) / 180;
+    let mlat = ((param1.latitude + param2.latitude) * Math.PI) / 180;
+    let dlon = (((param2.longitude - param1.longitude) * Math.PI) / 180) * Math.cos(mlat);
     let distance = R * Math.hypot(dlon, dlat);
-    let heading = (Math.atan2(dlon, dlat) * 180 / Math.PI + 360) % 360;
+    let heading = ((Math.atan2(dlon, dlat) * 180) / Math.PI + 360) % 360;
     return { distance: distance, heading: heading };
 }
 
 function latlon2tile(latlon, z) {
     let wx = (latlon.longitude / 360 + 0.5) * 2 ** z * 256;
-    let wy = (0.5 - Math.asinh(Math.tan(latlon.latitude * Math.PI / 180)) / (2 * Math.PI))
-        * 2 ** z * 256;
+    let wy = (0.5 - Math.asinh(Math.tan((latlon.latitude * Math.PI) / 180)) / (2 * Math.PI)) * 2 ** z * 256;
     let tx = Math.floor(wx / 256);
     let ty = Math.floor(wy / 256);
     return {
@@ -77,99 +145,270 @@ function latlon2tile(latlon, z) {
 }
 
 function toggleBackground() {
-    document.body.classList.toggle('dark');
+    document.body.classList.toggle("dark");
 }
 
-const CachedRequest = {
-    cache: new Map(),
-    fetch: function (url) {
-        if (!this.cache.has(url)) {
-            console.log('fetch', url);
-            const promise = fetch(url)
-                .catch(err => {
-                    this.cache.delete(url);
-                    throw err;
-                });
-            this.cache.set(url, promise);
+function demDecodePixel(r, g, b) {
+    const x = ((r - (r >= 128 ? 256 : 0)) * 256 + g) * 256 + b;
+    return x == -8388608 ? null : x / 100;
+}
+
+function demLoader(blob) {
+    return new Promise((resolve, reject) => {
+        const img = new Image();
+
+        img.onload = function () {
+            try {
+                const canvas = document.createElement("canvas");
+                const width = img.width;
+                const height = img.height;
+                canvas.width = width;
+                canvas.height = height;
+
+                const ctx = canvas.getContext("2d");
+                ctx.drawImage(img, 0, 0);
+                const imageData = ctx.getImageData(0, 0, width, height);
+                const data = imageData.data;
+
+                const result = new Array(height);
+                let i = 0;
+                for (let y = 0; y < height; y++) {
+                    const row = new Array(width);
+                    for (let x = 0; x < width; x++) {
+                        row[x] = demDecodePixel(data[i], data[i + 1], data[i + 2]);
+                        i += 4;
+                    }
+                    result[y] = row;
+                }
+                resolve(result);
+            } catch (e) {
+                reject(e);
+            }
         };
-        return this.cache.get(url).then(res => res.clone());
+        img.onerror = reject;
+        img.src = URL.createObjectURL(blob);
+    });
+}
+
+const TileManager = {
+    bytes: 0,
+    cache: (() => {
+        const cache = {};
+        for (let key in PROVIDERS) {
+            cache[key] = { x: null, y: null, data: null };
+        }
+        return cache;
+    })(),
+    fetch_xy: function (provider, x, y) {
+        const meta = PROVIDERS[provider];
+        if (meta === undefined) return Promise.reject(new Error(`provider '${provider}' not found`));
+        if (x < 0 || x >= 2 ** meta.zoom || y < 0 || y >= 2 ** meta.zoom) {
+            return Promise.reject(new Error("Tile out of range"));
+        }
+        const cached = this.cache[provider];
+        if (x == cached.x && y == cached.y) {
+            return cached.data;
+        }
+        const url = `${meta.base}/${meta.zoom}/${x}/${y}.${meta.suffix}`;
+        const promise = fetch(url).then((res) => {
+            [cached.x, cached.y] = [x, y];
+            if (res.ok) {
+                TileManager.bytes += Number.parseInt(res.headers.get("Content-Length"));
+                if (meta.suffix == "png") {
+                    // dem
+                    return (cached.data = res.blob().then(demLoader));
+                } else {
+                    // json
+                    return (cached.data = res.json());
+                }
+            } else {
+                return (cached.data = Promise.resolve(null));
+            }
+        });
+        return promise;
+    },
+    fetch_latlon_value: function (provider, latlon) {
+        const meta = PROVIDERS[provider];
+        if (meta === undefined || meta.suffix != "png") {
+            return Promise.reject(new Error(`Provider '${provider}' is not a DEM tile`));
+        }
+        const txy = latlon2tile(latlon, meta.zoom);
+        return this.fetch_xy(provider, txy.x, txy.y)
+            .then((arr) => arr[txy.py][txy.px])
+            .catch(() => null);
     },
 };
 
-const EGM2008 = {
-    cache: new Map(),
-    fetch_xy: function (x, y) {
-        const url = `/tile/egm2008/5/${x}/${y}.png`;
-        if (this.cache.has(url)) {
-            return this.cache.get(url);
-        };
-        const promise = CachedRequest.fetch(url)
-            .then(res => res.blob())
-            .then(this.imblob2arr)
-            .catch(err => {
-                this.cache.delete(url);
-                throw err;
-            });
-        this.cache.set(url, promise);
-        return promise;
+const DispManager = {
+    state: {
+        latitude: null,
+        longitude: null,
+        accuracy: null,
+        altitudeAccuracy: null,
+        altitude: null,
+        speed: null,
+        realSpeed: false,
+        heading: null,
+        realHeading: false,
+        undulation: null,
+        groundAltitude: null,
+        demRank: DEM_SOURCES.length,
+        address: "-",
     },
-    decodePixel: function (r, g, b) {
-        return (((r - (r >= 128 ? 256 : 0)) * 256 + g) * 256 + b) / 100
-    },
-    imblob2arr: function (blob) {
-        return new Promise((resolve, reject) => {
-            const img = new Image();
-
-            img.onload = function () {
-                try {
-                    const canvas = document.createElement('canvas');
-                    const width = img.width;
-                    const height = img.height;
-                    canvas.width = width
-                    canvas.height = height
-
-                    const ctx = canvas.getContext('2d');
-                    ctx.drawImage(img, 0, 0);
-                    const imageData = ctx.getImageData(0, 0, width, height);
-                    const data = imageData.data;
-
-                    const result = new Array(height);
-                    let i = 0
-                    for (let y = 0; y < height; y++) {
-                        const row = new Array(width);
-                        for (let x = 0; x < width; x++) {
-                            row[x] = EGM2008.decodePixel(
-                                data[i], data[i + 1], data[i + 2]);
-                            i += 4;
-                        }
-                        result[y] = row;
-                    }
-                    resolve(result);
-                } catch (e) {
-                    reject(e)
-                };
-            };
-            img.onerror = reject;
-            img.src = URL.createObjectURL(blob);
-        });
-    },
-    getUndulation: function (latlon) {
-        const txy = latlon2tile(latlon, 5);
-        if (txy.y < 0 || txy.y >= 32) {
-            return Promise.reject(new Error('latitude outside XYZ tile range'));
+    event: function (pos) {
+        // TODO launch promises
+        if (pos.latitude == null) {
+            return;
         }
-        return this.fetch_xy(txy.x, txy.y).then(
-            tile => tile[txy.py][txy.px]
-        )
+        const state = DispManager.state;
+        const keys = [
+            "latitude",
+            "longitude",
+            "accuracy",
+            "altitudeAccuracy",
+            "altitude",
+            "speed",
+            "realSpeed",
+            "heading",
+            "realHeading",
+        ];
+        for (let key of keys) {
+            state[key] = pos[key];
+        }
+        if (cbAddress.checked) {
+            state.address = "取得中";
+            AddressFinder.findAddress(pos).then((address) => {
+                state.address = address;
+                DispManager.update();
+            });
+        }
+        state.undulation = null;
+        if (cbRef.checked) {
+            TileManager.fetch_latlon_value("egm2008", pos).then((und) => {
+                state.undulation = und;
+                DispManager.update();
+            });
+        }
+        state.groundAltitude = 0;
+        state.demRank = DEM_SOURCES.length;
+        if (cbDem.checked) {
+            for (let rank in DEM_SOURCES) {
+                let source = DEM_SOURCES[rank];
+                TileManager.fetch_latlon_value(source, pos).then((alt) => {
+                    if (alt != null && rank <= state.demRank) {
+                        state.groundAltitude = alt;
+                        state.demRank = rank;
+                    }
+                    DispManager.update();
+                });
+            }
+        }
+        DispManager.update();
     },
-}
+    update: function () {
+        const state = DispManager.state;
+        const parts = [];
+        let speedUnit = UNITS.speed[selSpeed.value];
+        let lengthUnit = UNITS.alt[selLength.value];
+        // latlon
+        if (state.latitude != null) {
+            if (selLatLon.value == "decimal") {
+                parts.push(state.latitude.toFixed(5));
+                parts.push(", ");
+                parts.push(state.longitude.toFixed(5));
+            } else {
+                const f = deg2x[selLatLon.value];
+                parts.push(f(state.latitude));
+                parts.push(state.latitude >= 0 ? "N" : "S");
+                parts.push(" ");
+                parts.push(f(state.longitude));
+                parts.push(state.longitude >= 0 ? "E" : "W");
+            }
+            parts.push(" ± ", (state.accuracy / lengthUnit.scale).toFixed(), " ", lengthUnit.label);
+            divLatLon.textContent = parts.join("");
+        }
+        // speed
+        parts.splice(0);
+        parts.push("<b>速度:</b> ");
+        if (state.speed == null) {
+            parts.push("- ", speedUnit.label);
+        } else {
+            parts.push((state.speed / speedUnit.scale).toFixed(1));
+            parts.push(" ", speedUnit.label);
+            parts.push(state.realSpeed ? "" : "*");
+            if (state.heading != null && state.speed >= 1.0) {
+                parts.push(", ", state.heading.toFixed(), "°");
+                let compass = COMPASS[Math.round(state.heading / 22.5)];
+                parts.push(" (", compass, ")");
+                parts.push(state.realHeading ? "" : "*");
+            }
+        }
+        divSpeed.innerHTML = parts.join("");
+        // alt
+        parts.splice(0);
+        let altitude = state.altitude;
+        if (cbRef.checked) {
+            parts.push("<b>楕円体高:</b> ");
+            if (altitude == null) {
+                parts.push("-");
+            } else {
+                parts.push((altitude / lengthUnit.scale).toFixed());
+            }
+            if (state.altitudeAccuracy != null) {
+                parts.push(" ± ", (state.altitudeAccuracy / lengthUnit.scale).toFixed());
+            }
+            parts.push(" ", lengthUnit.label, ", <b>標高</b>: ");
+            if (altitude == null || state.undulation == null) {
+                altitude = null;
+                parts.push("- ", lengthUnit.label);
+            } else {
+                altitude = altitude - state.undulation - 0.402;
+                parts.push((altitude / lengthUnit.scale).toFixed(), " ", lengthUnit.label);
+            }
+        } else {
+            parts.push("<b>標高:</b> ");
+            if (altitude == null) {
+                parts.push("-");
+            } else {
+                parts.push((altitude / lengthUnit.scale).toFixed());
+            }
+            if (state.altitudeAccuracy != null) {
+                parts.push(" ± ", (state.altitudeAccuracy / lengthUnit.scale).toFixed());
+            }
+            parts.push(" ", lengthUnit.label);
+        }
+        divAlt.innerHTML = parts.join("");
+        // dem
+        divDem.hidden = !cbDem.checked;
+        parts.splice(0);
+        parts.push("<b>地表標高:</b> ");
+        if (state.groundAltitude == null) {
+            parts.push("-");
+        } else {
+            parts.push((state.groundAltitude / lengthUnit.scale).toFixed());
+        }
+        parts.push(" ", lengthUnit.label, ", <b>地上高度</b>: ");
+        if (altitude == null || state.groundAltitude == null) {
+            parts.push("-");
+        } else {
+            parts.push(((altitude - state.groundAltitude) / lengthUnit.scale).toFixed());
+        }
+        parts.push(" ", lengthUnit.label);
+        divDem.innerHTML = parts.join("");
+        // address
+        divAddress.hidden = !cbAddress.checked;
+        parts.splice(0);
+        divAddress.innerHTML = "<b>住所:</b> " + state.address;
+        // debug
+        divDebug.hidden = !cbDebug.checked;
+        parts.splice(0);
+        parts.push("DEM出典: ", state.demRank < DEM_SOURCES.length ? DEM_SOURCES[state.demRank] : "-");
+        parts.push(", リクエスト: ", (TileManager.bytes / 1048576).toFixed(2), " MB");
+        divDebug.innerHTML = parts.join("");
+    },
+};
 
 const AddressFinder = {
-    last: {
-        x: null,
-        y: null,
-        tile: null,
-    },
     isPointInPolygon: function (x, y, poly) {
         let wn = 0;
         let p1 = poly[0];
@@ -193,16 +432,16 @@ const AddressFinder = {
     },
     isPointInFeature: function (x, y, feat) {
         let coord = feat.geometry.coordinates;
-        if (feat.geometry.type != 'MultiPolygon') {
+        if (feat.geometry.type != "MultiPolygon") {
             coord = [coord];
-        };
+        }
         for (const hpoly of coord) {
             let hit = this.isPointInPolygon(x, y, hpoly[0]);
             for (let i = 1; hit && i < hpoly.length; i++) {
                 hit = !this.isPointInPolygon(x, y, hpoly[i]);
-            };
+            }
             if (hit) return true;
-        };
+        }
         return false;
     },
     getFeatureInTile: function (latlon, tile) {
@@ -210,45 +449,31 @@ const AddressFinder = {
         for (const feat of tile.features) {
             if (this.isPointInFeature(latlon.longitude, latlon.latitude, feat)) {
                 return feat;
-            };
-        };
+            }
+        }
         return null;
     },
     formatFeature: function (feat) {
         if (feat == null) {
-            return 'なし';
+            return "なし";
         } else {
             const props = feat.properties;
-            return `<ruby>${props.pref}<rt>${props.pref_kana}</rt></ruby> \
+            return `${props.pref} \
 <ruby>${props.muni}<rt>${props.muni_kana}</rt></ruby> \
 <ruby>${props.LV01}<rt>${props.Lv01_kana}</rt></ruby>`;
-        };
+        }
     },
     findAddress: function (latlon) {
         const txy = latlon2tile(latlon, 14);
         if (!(txy.x >= 13786 && txy.x <= 15200 && txy.y >= 5857 && txy.y <= 7242)) {
             return Promise.resolve(this.formatFeature(null));
-        } else if (txy.x == this.last.x && txy.y == this.last.y) {
-            return Promise.resolve(this.getFeatureInTile(latlon, this.last.tile)).then(this.formatFeature);
-        };
-        const url = `https://cyberjapandata.gsi.go.jp/xyz/lv01_plg/14/${txy.x}/${txy.y}.geojson`;
-        return CachedRequest.fetch(url)
-            .then(res => {
-                if (res.ok) {
-                    return res.json();
-                } else {
-                    throw new Error('failed to fetch address tile');
-                };
-            })
-            .then(tile => {
-                this.last.x = txy.x;
-                this.last.y = txy.y;
-                this.last.tile = tile;
-                return this.getFeatureInTile(latlon, tile);
-            })
-            .then(this.formatFeature);
+        }
+        return TileManager.fetch_xy("address", txy.x, txy.y)
+            .then((tile) => this.getFeatureInTile(latlon, tile))
+            .then(this.formatFeature)
+            .catch(() => "取得失敗");
     },
-}
+};
 
 const GPS = {
     isActive: false,
@@ -258,38 +483,38 @@ const GPS = {
         this.isActive = !this.isActive;
         cbHighAcc.disabled = this.isActive;
         const options = {
-            enableHighAccuracy: cbHighAcc.checked
+            enableHighAccuracy: cbHighAcc.checked,
         };
         if (this.isActive) {
             this.id = navigator.geolocation.watchPosition(this.onSuccess, this.onError, options);
-            startStopBtn.textContent = '停止';
+            startStopBtn.textContent = "停止";
             onceBtn.disabled = true;
-            spanLatLon.textContent = '位置取得中';
-            console.log('GPS started');
+            divLatLon.textContent = "位置取得中";
+            console.log("GPS started");
         } else {
             navigator.geolocation.clearWatch(this.id);
-            startStopBtn.textContent = '開始';
+            startStopBtn.textContent = "開始";
             onceBtn.disabled = false;
-            console.log('GPS paused');
+            console.log("GPS paused");
         }
     },
     once: function () {
         const options = {
-            enableHighAccuracy: cbHighAcc.checked
+            enableHighAccuracy: cbHighAcc.checked,
         };
         navigator.geolocation.getCurrentPosition(this.onSuccess, this.onerror, options);
         startStopBtn.disabled = true;
         onceBtn.disabled = true;
-        spanLatLon.textContent = '位置取得中';
+        divLatLon.textContent = "位置取得中";
         cbHighAcc.disabled = true;
-        console.log('GPS once');
+        console.log("GPS once");
     },
     onceEnd: function () {
         if (startStopBtn.disabled) {
             startStopBtn.disabled = false;
             onceBtn.disabled = false;
             cbHighAcc.disabled = false;
-        };
+        }
     },
     onSuccess: function (pos) {
         const params = pos.toJSON().coords;
@@ -300,126 +525,25 @@ const GPS = {
         } else {
             params.dt = params.timestamp - GPS.params.timestamp;
             dh = distance(GPS.params, params);
-        };
+        }
         params.realSpeed = params.speed != null;
         if (params.speed == null && dh != null) {
             params.speed = dh.distance / (params.dt / 1000);
-        };
+        }
         params.realHeading = params.heading != null;
         if (params.heading == null && dh != null) {
             params.heading = dh.heading;
-        };
-        if (!cbRef.checked || params.latitude == null) {
-            params.undulation = null;
-        } else {
-            params.undulation = EGM2008.getUndulation(params);
-        }
-        if (!cbAddress.checked || params.latitude == null) {
-            params.address = null;
-        } else {
-            params.address = AddressFinder.findAddress(params);
         }
         console.log(params);
         GPS.params = params;
-        GPS.updateDisplay();
+        DispManager.event(params);
         GPS.onceEnd();
     },
     onError: function (err) {
         console.error(err.code, err.message);
-        spanLatLon.textContent = 'Error: ' + err.message;
+        divLatLon.textContent = "Error: " + err.message;
         GPS.moveTo();
         GPS.onceEnd();
-    },
-    updateDisplay: function () {
-        // console.log('update');
-        if (GPS.params == null) return;
-        const params = GPS.params;
-        const parts = [];
-        let speedUnit = UNITS.speed[selSpeed.value];
-        let lengthUnit = UNITS.alt[selLength.value];
-
-        // latlon
-        if (params.latitude != null) {
-            parts.push(deg2dms(params.latitude));
-            parts.push(params.latitude >= 0 ? 'N' : 'S');
-            parts.push(' ');
-            parts.push(deg2dms(params.longitude));
-            parts.push(params.longitude >= 0 ? 'E' : 'W');
-            parts.push(' ± ' + (params.accuracy / lengthUnit.scale).toFixed() + ' ' + lengthUnit.label);
-            parts.push('\n');
-            parts.push(params.latitude.toFixed(5) + ', ' + params.longitude.toFixed(5));
-            spanLatLon.textContent = parts.join('');
-        };
-
-        // speed
-        parts.splice(0);
-        if (params.speed == null) {
-            parts.push('- ' + speedUnit.label);
-        } else {
-            parts.push((params.speed / speedUnit.scale).toFixed(1));
-            parts.push(' ' + speedUnit.label);
-            parts.push(params.realSpeed ? '' : '*');
-            if (params.heading != null && params.speed >= 1.0) {
-                parts.push(', ' + params.heading.toFixed() + '°');
-                let compass = COMPASS[Math.round(params.heading / 22.5)];
-                parts.push(' (' + compass + ')');
-                parts.push(params.realHeading ? '' : '*');
-            };
-        };
-        spanSpeed.textContent = parts.join('');
-
-        // altitude
-        parts.splice(0);
-        if (cbRef.checked) {
-            parts.push('<b>楕円体高:</b> ')
-        } else {
-            parts.push('<b>標高:</b> ')
-        };
-        if (params.altitude == null) {
-            parts.push('-');
-        } else {
-            parts.push((params.altitude / lengthUnit.scale).toFixed());
-            if (params.altitudeAccuracy != null) {
-                parts.push(' ± ' + (params.altitudeAccuracy / lengthUnit.scale).toFixed());
-            };
-        };
-        parts.push(' ' + lengthUnit.label);
-        if (cbRef.checked) {
-            parts.push(', <b>標高:</b>')
-            spanAlt1.innerHTML = parts.join('');
-            if (params.altitude != null && params.undulation != null) {
-                spanAlt2.textContent = '取得中';
-                params.undulation.then(und => {
-                    const parts = [];
-                    let alt2 = params.altitude - und;
-                    parts.push((alt2 / lengthUnit.scale).toFixed());
-                    parts.push(' ' + lengthUnit.label);
-                    spanAlt2.innerText = parts.join('');
-                }).catch(err => {
-                    spanAlt2.textContent = '取得失敗'
-                    console.error(err);
-                });
-            } else {
-                spanAlt2.textContent = '- ' + lengthUnit.label;
-            };
-        } else {
-            spanAlt1.innerHTML = parts.join('');
-            spanAlt2.textContent = '';
-        };
-
-        spanAddress.hidden = !cbAddress.checked;
-        // address
-        if (params.address == null) {
-            spanAddress.innerHTML = '<b>住所:</b> -';
-        } else {
-            spanAddress.innerHTML = '<b>住所:</b> 取得中';
-            params.address.then(addr => {
-                spanAddress.innerHTML = '<b>住所:</b> ' + addr;
-            }).catch(err => {
-                spanAddress.innerHTML = '<b>住所:</b> 取得失敗';
-                console.error(err);
-            })
-        }
     },
     moveTo: function (lat = null, lon = null, alt = null) {
         const params = {
@@ -433,23 +557,23 @@ const GPS = {
                 heading: null,
                 speed: null,
             },
-        }
+        };
         params.toJSON = () => params;
         this.onSuccess(params);
     },
 };
 
 for (const k in UNITS.speed) {
-    const elem = document.createElement('option');
+    const elem = document.createElement("option");
     elem.value = k;
     elem.textContent = UNITS.speed[k].label;
     selSpeed.appendChild(elem);
 }
 for (const k in UNITS.alt) {
-    const elem = document.createElement('option');
+    const elem = document.createElement("option");
     elem.value = k;
     elem.textContent = UNITS.alt[k].label;
     selLength.appendChild(elem);
 }
 
-GPS.moveTo();
+DispManager.update();
