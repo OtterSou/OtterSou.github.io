@@ -241,6 +241,7 @@ const TileManager = {
 
 const DispManager = {
     state: {
+        seq: 0,
         latitude: null,
         longitude: null,
         accuracy: null,
@@ -261,6 +262,7 @@ const DispManager = {
             return;
         }
         const state = DispManager.state;
+        const seq = (state.seq += 1);
         const keys = [
             "latitude",
             "longitude",
@@ -279,14 +281,14 @@ const DispManager = {
             state.address = "取得中";
             AddressFinder.findAddress(pos).then((address) => {
                 state.address = address;
-                DispManager.update();
+                if (state.seq == seq) DispManager.update();
             });
         }
         state.undulation = null;
         if (cbRef.checked) {
             TileManager.fetch_latlon_value("egm2008", pos).then((und) => {
                 state.undulation = und;
-                DispManager.update();
+                if (state.seq == seq) DispManager.update();
             });
         }
         state.groundAltitude = 0;
@@ -299,7 +301,7 @@ const DispManager = {
                         state.groundAltitude = alt;
                         state.demRank = rank;
                     }
-                    DispManager.update();
+                    if (state.seq == seq) DispManager.update();
                 });
             }
         }
@@ -387,7 +389,7 @@ const DispManager = {
         } else {
             parts.push((state.groundAltitude / lengthUnit.scale).toFixed());
         }
-        parts.push(" ", lengthUnit.label, ", <b>地上高度</b>: ");
+        parts.push(" ", lengthUnit.label, ", <b>対地高度</b>: ");
         if (altitude == null || state.groundAltitude == null) {
             parts.push("-");
         } else {
@@ -402,8 +404,9 @@ const DispManager = {
         // debug
         divDebug.hidden = !cbDebug.checked;
         parts.splice(0);
-        parts.push("DEM出典: ", state.demRank < DEM_SOURCES.length ? DEM_SOURCES[state.demRank] : "-");
-        parts.push(", リクエスト: ", (TileManager.bytes / 1048576).toFixed(2), " MB");
+        parts.push("#", state.seq);
+        parts.push(", DEM出典: ", state.demRank < DEM_SOURCES.length ? DEM_SOURCES[state.demRank] : "-");
+        parts.push(", タイルサイズ: ", (TileManager.bytes / 1048576).toFixed(2), " MB");
         divDebug.innerHTML = parts.join("");
     },
 };
@@ -569,6 +572,7 @@ for (const k in UNITS.speed) {
     elem.textContent = UNITS.speed[k].label;
     selSpeed.appendChild(elem);
 }
+selSpeed.value = 'kph'
 for (const k in UNITS.alt) {
     const elem = document.createElement("option");
     elem.value = k;
