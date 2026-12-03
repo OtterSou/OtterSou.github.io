@@ -56,8 +56,8 @@ const PROVIDERS = {
         suffix: "geojson",
     },
     egm2008: {
-        base: "https://ottersou.github.io/tile/egm2008",
-        zoom: 5,
+        base: "/tile/egm2008",
+        zoom: 6,
         suffix: "png",
     },
     dem1a: {
