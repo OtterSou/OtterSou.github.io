@@ -13,7 +13,7 @@ const cbHighAcc = document.getElementById("highacc-cb");
 const selLatLon = document.getElementById("latlon-sel");
 const selSpeed = document.getElementById("speed-sel");
 const selLength = document.getElementById("length-sel");
-const cbRef = document.getElementById("ref-cb");
+const selRef = document.getElementById("ref-sel");
 const cbDem = document.getElementById("dem-cb");
 const cbAddress = document.getElementById("address-cb");
 const cbDebug = document.getElementById("debug-cb");
@@ -285,8 +285,8 @@ const DispManager = {
             });
         }
         state.undulation = null;
-        if (cbRef.checked) {
-            TileManager.fetch_latlon_value("egm2008", pos).then((und) => {
+        if (selRef.value != 'none') {
+            TileManager.fetch_latlon_value(selRef.value, pos).then((und) => {
                 state.undulation = und;
                 if (state.seq == seq) DispManager.update();
             });
@@ -349,7 +349,18 @@ const DispManager = {
         // alt
         parts.splice(0);
         let altitude = state.altitude;
-        if (cbRef.checked) {
+        if (selRef.value == 'none') {
+            parts.push("<b>標高:</b> ");
+            if (altitude == null) {
+                parts.push("-");
+            } else {
+                parts.push((altitude / lengthUnit.scale).toFixed());
+            }
+            if (state.altitudeAccuracy != null) {
+                parts.push(" ± ", (state.altitudeAccuracy / lengthUnit.scale).toFixed());
+            }
+            parts.push(" ", lengthUnit.label);
+        } else {
             parts.push("<b>楕円体高:</b> ");
             if (altitude == null) {
                 parts.push("-");
@@ -367,17 +378,6 @@ const DispManager = {
                 altitude = altitude - state.undulation - 0.402;
                 parts.push((altitude / lengthUnit.scale).toFixed(), " ", lengthUnit.label);
             }
-        } else {
-            parts.push("<b>標高:</b> ");
-            if (altitude == null) {
-                parts.push("-");
-            } else {
-                parts.push((altitude / lengthUnit.scale).toFixed());
-            }
-            if (state.altitudeAccuracy != null) {
-                parts.push(" ± ", (state.altitudeAccuracy / lengthUnit.scale).toFixed());
-            }
-            parts.push(" ", lengthUnit.label);
         }
         divAlt.innerHTML = parts.join("");
         // dem

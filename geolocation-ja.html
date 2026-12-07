@@ -33,7 +33,10 @@
         </select><br>
         単位: <select id="speed-sel"></select>
         <select id="length-sel"></select><br>
-        <input type="checkbox" id="ref-cb"><label for="ref-cb">楕円体高を標高に補正</label><br>
+        ジオイド: <select id="ref-sel">
+            <option value="none">なし</option>
+            <option value="egm2008">EGM2008</option>
+        </select><br>
         <input type="checkbox" id="dem-cb"><label for="dem-cb">地表標高・対地高度を表示</label><br>
         <input type="checkbox" id="address-cb" checked><label for="address-cb">住所を表示</label><br>
         <input type="checkbox" id="debug-cb"><label for="debug-cb">デバッグ情報を表示</label><br>
