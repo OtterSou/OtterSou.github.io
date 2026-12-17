@@ -56,6 +56,12 @@ const PROVIDERS = {
         zoom: 14,
         suffix: "geojson",
     },
+    jpgeo2024: {
+        base: "/tile/jpgeo2024",
+        zoom: 6,
+        suffix: "png",
+        credits: '<a href="https://service.gsi.go.jp/kiban/app/geoid/">ジオイド2024日本とその周辺+基準面補正パラメータ</a>を<a href="https://github.com/OtterSou/tile">XYZタイルに加工</a><br>測量法に基づく国土地理院長承認(使用)R 8JHs 681'
+    },
     egm2008: {
         base: "/tile/egm2008",
         zoom: 6,
