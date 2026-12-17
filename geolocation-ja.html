@@ -23,7 +23,7 @@
     <div id="dem" hidden>dem</div>
     <div id="address" style="line-height: 2;" hidden>address</div>
     <div id="debug" hidden>デバッグ情報</div>
-    <p onchange="DispManager.update()">
+    <p onchange="DispManager.updateCredits()">
         <input type="checkbox" id="highacc-cb" checked><label for="highacc-cb">高精度</label><br>
         緯度経度: <select id="latlon-sel">
             <option value="decimal">0.00000</option>
@@ -42,13 +42,7 @@
         <input type="checkbox" id="debug-cb"><label for="debug-cb">デバッグ情報を表示</label><br>
         <button onclick="toggleBackground();">背景色切り替え</button>
     </p>
-    <p>
-        ジオイドモデル: <a href="https://earth-info.nga.mil/">EGM2008</a>を<a href="https://github.com/OtterSou/tile">XYZタイルに加工</a><br>
-        標高データ: <a href="https://maps.gsi.go.jp/">地理院地図</a> 標高タイル<br>
-        住所データ: 地理院地図 住所タイル<br>
-        住所は正確な所属を示すとは限りません。
-    </p>
+    <p id="credits"></p>
     <script src="./js/geolocation-ja.js"></script>
 </body>
-
 </html>

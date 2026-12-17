@@ -17,6 +17,7 @@ const selRef = document.getElementById("ref-sel");
 const cbDem = document.getElementById("dem-cb");
 const cbAddress = document.getElementById("address-cb");
 const cbDebug = document.getElementById("debug-cb");
+const pCredits = document.getElementById("credits");
 
 const UNITS = {
     speed: {
@@ -59,6 +60,7 @@ const PROVIDERS = {
         base: "/tile/egm2008",
         zoom: 6,
         suffix: "png",
+        credits: '<a href="https://earth-info.nga.mil/">EGM2008</a>を<a href="https://github.com/OtterSou/tile">XYZタイルに加工</a>',
     },
     dem1a: {
         base: "https://cyberjapandata.gsi.go.jp/xyz/dem1a_png",
@@ -409,6 +411,20 @@ const DispManager = {
         parts.push(", タイルサイズ: ", (TileManager.bytes / 1048576).toFixed(2), " MB");
         divDebug.innerHTML = parts.join("");
     },
+    updateCredits: function () {
+        const parts = [];
+        if (selRef.value != 'none') {
+            parts.push(`ジオイドモデル: ${PROVIDERS[selRef.value].credits}`)
+        }
+        if (cbDem.checked) {
+            parts.push('標高データ: 国土地理院 <a href="https://maps.gsi.go.jp/development/ichiran.html#dem">標高タイル</a>')
+        }
+        if (cbAddress.checked) {
+            parts.push('住所データ: 国土地理院 住所タイル<br>住所は正確な所属を示すとは限りません。')
+        }
+        pCredits.innerHTML = parts.join('<br>')
+        this.update();
+    },
 };
 
 const AddressFinder = {
@@ -580,4 +596,4 @@ for (const k in UNITS.alt) {
     selLength.appendChild(elem);
 }
 
-DispManager.update();
+DispManager.updateCredits();
